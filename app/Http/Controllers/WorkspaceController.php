@@ -569,13 +569,29 @@ class WorkspaceController extends Controller
         ]);
         $data['credit_limit'] = $data['credit_limit'] ?? $savedContact?->credit_limit ?? 0;
         if ($savedContact) {
-            unset($data['opening_due']);
             unset($data['opening_payable']);
         } else {
             $data['opening_due'] = in_array($data['type'], ['customer', 'both'], true) ? ($data['opening_due'] ?? 0) : 0;
             $data['opening_payable'] = in_array($data['type'], ['supplier', 'both'], true) ? ($data['opening_payable'] ?? 0) : 0;
         }
-        $saved = $savedContact ? tap($savedContact)->update($data) : Contact::create([...$data, 'organization_id' => $organizationId]);
+        if ($savedContact) {
+            $saved = $savedContact->getConnection()->transaction(function () use ($organizationId, $contact, $data): Contact {
+                $saved = Contact::query()->where('organization_id', $organizationId)->lockForUpdate()->findOrFail($contact);
+                if (array_key_exists('opening_due', $data)) {
+                    $openingDue = (float) ($data['opening_due'] ?? 0);
+                    if ($openingDue !== (float) $saved->opening_due) {
+                        if ((float) $saved->opening_due !== 0.0 || $saved->is_default || ! in_array($saved->type, ['customer', 'both'], true) || ! in_array($data['type'], ['customer', 'both'], true)) {
+                            throw ValidationException::withMessages(['opening_due' => 'An existing opening due cannot be changed. A missed opening due can only be entered for a customer with no opening due.']);
+                        }
+                    }
+                }
+                $saved->update($data);
+
+                return $saved;
+            });
+        } else {
+            $saved = Contact::create([...$data, 'organization_id' => $organizationId]);
+        }
 
         return response()->json($saved, $savedContact ? 200 : 201);
     }

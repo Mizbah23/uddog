@@ -98,4 +98,35 @@ class ContactDirectoryTest extends TestCase
             ->assertOk()
             ->assertJsonPath('0.balance_total', '175.25');
     }
+
+    public function test_missed_customer_opening_due_can_be_entered_once_without_creating_a_sale(): void
+    {
+        $user = User::factory()->admin()->create();
+        $customer = Contact::create(['organization_id' => $user->organization_id, 'name' => 'Existing customer', 'type' => 'customer']);
+        $payload = ['name' => $customer->name, 'type' => 'customer', 'opening_due' => 750.50];
+
+        $this->actingAs($user)->putJson("/api/contacts/{$customer->id}", $payload)
+            ->assertOk()->assertJsonPath('opening_due', '750.50');
+        $this->assertSame('750.50', $customer->fresh()->opening_due);
+        $this->assertDatabaseCount('documents', 0);
+        $this->getJson('/api/customers')->assertOk()->assertJsonPath('0.balance_total', '750.50');
+
+        $this->putJson("/api/contacts/{$customer->id}", $payload)->assertOk();
+        $this->putJson("/api/contacts/{$customer->id}", [...$payload, 'opening_due' => 0])
+            ->assertUnprocessable()->assertJsonValidationErrors('opening_due');
+        $this->assertSame('750.50', $customer->fresh()->opening_due);
+    }
+
+    public function test_missed_due_cannot_be_entered_for_another_company_or_without_contacts_permission(): void
+    {
+        $user = User::factory()->admin()->create();
+        $other = User::factory()->admin()->create();
+        $customer = Contact::create(['organization_id' => $other->organization_id, 'name' => 'Other customer', 'type' => 'customer']);
+        $payload = ['name' => $customer->name, 'type' => 'customer', 'opening_due' => 100];
+
+        $this->actingAs($user)->putJson("/api/contacts/{$customer->id}", $payload)->assertNotFound();
+        $staff = User::factory()->staff()->for($other->organization)->create(['permissions' => []]);
+        $this->actingAs($staff)->putJson("/api/contacts/{$customer->id}", $payload)->assertForbidden();
+        $this->assertSame('0.00', $customer->fresh()->opening_due);
+    }
 }
