@@ -3009,8 +3009,10 @@ async function stopSupportSession() {
                   <small>{{ logoFile?.name || 'PNG, JPG or WebP · Up to 2 MB' }} · Also used as the browser tab icon.</small>
                 </div>
               </div>
-              <label class="field checkbox-field"><input v-model="systemSetup.ecommerce.customer_tracking" type="checkbox"><span>Customer tracking</span></label>
-              <p>Automatically add online order customers to Customers. Existing phone numbers are reused, including numbers entered with or without the country code.</p>
+              <label class="field checkbox-field"><input v-model="systemSetup.ecommerce.customer_tracking" type="checkbox"><span>{{ language === 'bn' ? 'অনলাইন ক্রেতা নিবন্ধন' : 'Customer tracking' }}</span></label>
+              <p>{{ language === 'bn'
+                ? 'চালু থাকলে অনলাইন অর্ডার জমা দেওয়ার সঙ্গে সঙ্গে নতুন ক্রেতা তালিকায় যুক্ত হন। বন্ধ থাকলে অর্ডার নিশ্চিত হয়ে বিক্রয় হিসেবে নথিভুক্ত হলে ক্রেতা যুক্ত হন। দেশের কোডসহ বা ছাড়া একই ফোন নম্বর দিলে বিদ্যমান ক্রেতার তথ্যই ব্যবহার করা হয়।'
+                : 'When enabled, new customers are added as soon as they submit an online order. When disabled, they are added when the order is confirmed and recorded as a sale. A matching phone number uses the existing customer record, with or without the country code.' }}</p>
               <fieldset class="setup-ecommerce-palette">
                 <legend>Delivery areas</legend>
                 <p class="payment-plan-note">Customers choose a delivery area at checkout. Enter 0 for free delivery in an area.</p>
