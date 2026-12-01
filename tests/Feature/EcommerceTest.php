@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Branch;
+use App\Models\Contact;
 use App\Models\EcommerceOrder;
 use App\Models\Product;
 use App\Models\ProductStock;
@@ -31,6 +32,40 @@ class EcommerceTest extends TestCase
     private function checkout(Product $product): array
     {
         return ['checkout_token' => (string) Str::uuid(), 'customer_name' => 'Online Customer', 'phone' => '01812345678', 'address' => 'Dhaka delivery address', 'delivery_area' => 'Dhaka', 'expected_total' => '50.00', 'items' => [['product_id' => $product->id, 'quantity' => 2]]];
+    }
+
+    public function test_customer_tracking_reuses_phone_matches_without_changing_existing_contacts(): void
+    {
+        [$owner, $product] = $this->records();
+        $settings = $owner->organization->system_settings;
+        $settings['ecommerce']['customer_tracking'] = true;
+        $owner->organization->update(['system_settings' => $settings]);
+        $customer = Contact::create([
+            'organization_id' => $owner->organization_id, 'type' => 'customer', 'name' => 'Original name',
+            'phone' => '+880 1812-345678', 'address' => 'Original address', 'opening_due' => 100, 'active' => false,
+        ]);
+        $before = $customer->fresh()->getAttributes();
+
+        $this->postJson('http://liton.uddog-soft.com/online-store/orders', $this->checkout($product))->assertCreated();
+        $this->postJson('http://liton.uddog-soft.com/online-store/orders', [...$this->checkout($product), 'phone' => '+8801812345678'])->assertCreated();
+
+        $this->assertSame($before, $customer->fresh()->getAttributes());
+        $this->assertSame(1, Contact::where('organization_id', $owner->organization_id)->count());
+    }
+
+    public function test_customer_tracking_adds_new_customers_only_when_enabled(): void
+    {
+        [$owner, $product] = $this->records();
+        $store = 'http://liton.uddog-soft.com/online-store/orders';
+        $this->postJson($store, $this->checkout($product))->assertCreated();
+        $this->assertSame(0, Contact::where('organization_id', $owner->organization_id)->count());
+        $settings = $owner->organization->system_settings;
+        $settings['ecommerce']['customer_tracking'] = true;
+        $owner->organization->update(['system_settings' => $settings]);
+
+        $this->postJson($store, $this->checkout($product))->assertCreated();
+
+        $this->assertDatabaseHas('contacts', ['organization_id' => $owner->organization_id, 'name' => 'Online Customer', 'phone' => '01812345678', 'type' => 'customer']);
     }
 
     public function test_order_flags_are_private_and_match_phone_variants_within_the_store(): void

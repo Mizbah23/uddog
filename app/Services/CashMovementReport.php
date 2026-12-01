@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\CashMovement;
 use App\Models\Document;
 use App\Models\Expense;
+use App\Models\OpeningDuePayment;
 use App\Models\PurchasePayment;
 use App\Models\SalePayment;
 use Illuminate\Database\Eloquent\Builder;
@@ -57,6 +58,14 @@ class CashMovementReport
                 $add($payment->payment_date->toDateString(), $payment->document?->number ?? 'SAL-'.$payment->document_id, 'Customer payment', null, $payment->receiver?->name,
                     $payment->payment_method === 'cash' ? $amount : 0, 0, 0,
                     $payment->created_at?->toDateTimeString(), $payment->notes ?: ucfirst(str_replace('_', ' ', $payment->payment_method)), $amount);
+            });
+        $query = OpeningDuePayment::query()->where('organization_id', $organizationId)->where('branch_id', $branchId);
+        $period($query, 'payment_date', "CASE WHEN payment_method = 'cash' THEN amount ELSE 0 END", 'amount')
+            ->with('receiver:id,name')->get()->each(function (OpeningDuePayment $payment) use ($add): void {
+                $amount = self::cents($payment->amount);
+                $add($payment->payment_date->toDateString(), 'OPEN-'.$payment->id, 'Opening due payment', null, $payment->receiver?->name,
+                    $payment->payment_method === 'cash' ? $amount : 0, 0, 0,
+                    $payment->created_at?->toDateTimeString(), $payment->notes, $amount);
             });
         $query = Document::query()->where('organization_id', $organizationId)->where('branch_id', $branchId)
             ->whereIn('type', ['sale', 'resale'])->where('amount_paid', '>', 0)

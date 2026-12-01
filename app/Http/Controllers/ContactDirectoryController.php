@@ -5,10 +5,15 @@ namespace App\Http\Controllers;
 use App\BranchAccess;
 use App\Models\Contact;
 use App\Models\Document;
+use App\Models\OpeningDuePayment;
 use App\Models\SupportImpersonation;
+use App\Services\CashBalanceService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ContactDirectoryController extends Controller
 {
@@ -22,6 +27,32 @@ class ContactDirectoryController extends Controller
         return $this->directory($request, 'supplier');
     }
 
+    public function collectOpeningDue(Request $request, int $contact): JsonResponse
+    {
+        $organizationId = $this->organizationId();
+        $data = $request->validate([
+            'branch_id' => ['required', 'integer'],
+            'amount' => ['required', 'numeric', 'min:0.01', 'max:999999999999.99', 'decimal:0,2'],
+            'payment_method' => ['required', Rule::in(['cash', 'card', 'mobile_banking', 'bank_transfer'])],
+            'payment_date' => ['required', 'date_format:Y-m-d'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ]);
+        app(BranchAccess::class)->ensure(Auth::user(), $organizationId, $data['branch_id']);
+        $payment = (new Contact)->getConnection()->transaction(function () use ($organizationId, $contact, $data): OpeningDuePayment {
+            $customer = Contact::query()->where('organization_id', $organizationId)
+                ->whereIn('type', ['customer', 'both'])->lockForUpdate()->findOrFail($contact);
+            $paid = OpeningDuePayment::query()->where('contact_id', $customer->id)->sum('amount');
+            $remaining = CashBalanceService::cents($customer->opening_due) - CashBalanceService::cents($paid);
+            if (CashBalanceService::cents($data['amount']) > $remaining) {
+                throw ValidationException::withMessages(['amount' => 'The amount exceeds the remaining opening due.']);
+            }
+
+            return OpeningDuePayment::create([...$data, 'organization_id' => $organizationId, 'contact_id' => $customer->id, 'created_by' => Auth::id()]);
+        });
+
+        return response()->json($payment, 201);
+    }
+
     private function directory(Request $request, string $type): JsonResponse
     {
         $organizationId = $this->organizationId();
@@ -33,13 +64,25 @@ class ContactDirectoryController extends Controller
             ->get();
         $metrics = $this->metrics($organizationId, $type, $branchIds);
 
-        return response()->json($contacts->map(function (Contact $contact) use ($metrics, $type) {
+        $openingPayments = $type === 'customer' ? OpeningDuePayment::query()->where('organization_id', $organizationId)
+            ->selectRaw('contact_id, SUM(amount) as total')->groupBy('contact_id')->pluck('total', 'contact_id') : collect();
+
+        $today = Carbon::today('Asia/Dhaka');
+
+        return response()->json($contacts->map(function (Contact $contact) use ($metrics, $type, $openingPayments, $today) {
             $metric = $metrics[$contact->id] ?? ['gross' => 0, 'returns' => 0, 'paid' => 0];
             $total = $metric['gross'] - $metric['returns'];
-            $paid = $metric['paid'];
+            $openingPaid = (float) $openingPayments->get($contact->id, 0);
+            $paid = $metric['paid'] + $openingPaid;
 
             return [
                 ...$contact->toArray(),
+                ...($type === 'customer' ? [
+                    'last_purchase_days' => isset($metric['last_purchase_date'])
+                        ? max(0, (int) Carbon::parse($metric['last_purchase_date'], 'Asia/Dhaka')->startOfDay()->diffInDays($today))
+                        : null,
+                ] : []),
+                ...($type === 'customer' ? ['opening_due_remaining' => number_format((float) $contact->opening_due - $openingPaid, 2, '.', '')] : []),
                 $type === 'customer' ? 'sales_total' : 'purchases_total' => number_format($total, 2, '.', ''),
                 'paid_total' => number_format($paid, 2, '.', ''),
                 'balance_total' => number_format($total - $paid + ($type === 'customer' ? (float) $contact->opening_due : (float) $contact->opening_payable), 2, '.', ''),
@@ -54,7 +97,7 @@ class ContactDirectoryController extends Controller
         $metrics = [];
 
         Document::query()
-            ->selectRaw("contact_id, type, SUM(total) as total, SUM(amount_paid) as paid, SUM(CASE WHEN payment_method IS NOT NULL AND payment_method != 'credit' THEN total ELSE 0 END) as refunded")
+            ->selectRaw("contact_id, type, MAX(document_date) as latest_date, SUM(total) as total, SUM(amount_paid) as paid, SUM(CASE WHEN payment_method IS NOT NULL AND payment_method != 'credit' THEN total ELSE 0 END) as refunded")
             ->where('organization_id', $organizationId)
             ->whereIn('branch_id', $branchIds)
             ->whereIn('type', [...$positiveTypes, $returnType])
@@ -65,6 +108,10 @@ class ContactDirectoryController extends Controller
                 if (in_array($document->type, $positiveTypes, true)) {
                     $metrics[$document->contact_id]['gross'] += (float) $document->total;
                     $metrics[$document->contact_id]['paid'] += (float) $document->paid;
+                    $metrics[$document->contact_id]['last_purchase_date'] = max(
+                        $metrics[$document->contact_id]['last_purchase_date'] ?? '',
+                        $document->latest_date,
+                    );
                 } else {
                     $metrics[$document->contact_id]['returns'] += (float) $document->total;
                     if ($document->type === 'sale_return') {

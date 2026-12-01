@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\CashMovement;
 use App\Models\Document;
 use App\Models\Expense;
+use App\Models\OpeningDuePayment;
 use App\Models\PurchasePayment;
 use App\Models\SalePayment;
 use App\Models\User;
@@ -18,6 +19,9 @@ class CashBalanceService
         $owner = $viewer->hasRole(UserRole::Admin);
         $userId = $viewer->id;
         $receipts = $this->totals(SalePayment::query(), $organizationId, $branchId, $owner ? null : $userId);
+        foreach ($this->totals(OpeningDuePayment::query(), $organizationId, $branchId, $owner ? null : $userId) as $id => $amount) {
+            $receipts[$id] = ($receipts[$id] ?? 0) + $amount;
+        }
         $supplierRefunds = $this->totals(Document::query()->where('type', 'purchase_return'), $organizationId, $branchId, $owner ? null : $userId, 'total');
         $supplierPayments = $this->totals(PurchasePayment::query(), $organizationId, $branchId, $owner ? null : $userId);
         $expenses = $this->totals(Expense::query(), $organizationId, $branchId, $owner ? null : $userId);
@@ -112,6 +116,14 @@ class CashBalanceService
             ->when($userId, fn ($query) => $query->where('created_by', $userId))
             ->selectRaw('created_by, SUM(amount) as total')->groupBy('created_by')->get()
             ->mapWithKeys(fn ($item) => [(int) $item->created_by => self::cents($item->total)])->all();
+
+        OpeningDuePayment::query()->where('organization_id', $organizationId)->where('branch_id', $branchId)
+            ->when($userId, fn ($query) => $query->where('created_by', $userId))
+            ->selectRaw('created_by, SUM(amount) as total')->groupBy('created_by')->get()
+            ->each(function (OpeningDuePayment $payment) use (&$totals): void {
+                $id = (int) $payment->created_by;
+                $totals[$id] = ($totals[$id] ?? 0) + self::cents($payment->total);
+            });
 
         // Imported invoices can carry amount_paid without a payment row. Count those
         // only when no detailed payments exist, so current invoices are never counted twice.

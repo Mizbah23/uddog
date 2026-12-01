@@ -103,6 +103,7 @@ Route::prefix('api')->middleware(ResolveTenant::class)->group(function () {
             Route::delete('categories/{category}', [CategoryController::class, 'destroy'])->middleware('permission:categories');
             Route::get('contacts', [WorkspaceController::class, 'contacts'])->middleware('permission:contacts,purchases,sales,pos_sale,resales,purchase_returns');
             Route::get('customers', [ContactDirectoryController::class, 'customers'])->middleware('permission:contacts');
+            Route::post('customers/{contact}/opening-due-payments', [ContactDirectoryController::class, 'collectOpeningDue'])->middleware(['permission:contacts', 'permission:sales,resales']);
             Route::get('suppliers', [ContactDirectoryController::class, 'suppliers'])->middleware('permission:contacts');
             Route::post('contacts', [WorkspaceController::class, 'saveContact'])->middleware('permission:contacts,purchases,sales,pos_sale,resales,purchase_returns');
             Route::put('contacts/{contact}', [WorkspaceController::class, 'saveContact'])->middleware('permission:contacts');

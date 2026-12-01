@@ -2,16 +2,40 @@
 
 namespace Tests\Feature;
 
+use App\BranchAccess;
 use App\Models\Contact;
 use App\Models\Product;
 use App\Models\User;
 use App\Permission;
+use App\Services\CashBalanceService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class ContactDirectoryTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_opening_due_collection_reduces_the_balance_without_creating_an_invoice(): void
+    {
+        $owner = User::factory()->admin()->create();
+        $branch = app(BranchAccess::class)->activeBranch($owner, $owner->organization_id);
+        $customer = Contact::create([
+            'organization_id' => $owner->organization_id, 'name' => 'Opening due customer',
+            'type' => 'customer', 'opening_due' => 100,
+        ]);
+        $url = "/api/customers/{$customer->id}/opening-due-payments";
+        $payment = ['branch_id' => $branch->id, 'amount' => 40, 'payment_date' => '2026-12-01', 'payment_method' => 'cash'];
+
+        $this->actingAs($owner)->postJson($url, $payment)->assertCreated();
+        $this->getJson('/api/customers')->assertJsonPath('0.opening_due_remaining', '60.00')
+            ->assertJsonPath('0.balance_total', '60.00');
+        $this->postJson($url, [...$payment, 'amount' => 61])->assertUnprocessable()->assertJsonValidationErrors('amount');
+        $this->postJson($url, [...$payment, 'amount' => 60])->assertCreated();
+        $this->getJson('/api/customers')->assertJsonPath('0.balance_total', '0.00');
+        $this->assertSame('100.00', $customer->fresh()->opening_due);
+        $this->assertDatabaseCount('documents', 0);
+        $this->assertSame('100.00', app(CashBalanceService::class)->overview($owner->organization_id, $branch->id, $owner)['cash_received']);
+    }
 
     public function test_customer_and_supplier_directories_show_profile_and_financial_totals(): void
     {
@@ -35,7 +59,7 @@ class ContactDirectoryTest extends TestCase
             'items' => [['product_id' => $product->id, 'quantity' => 5, 'unit_price' => 20]],
         ])->assertCreated();
         $this->actingAs($user)->postJson('/api/documents', [
-            'type' => 'sale', 'sale_channel' => 'pos', 'contact_id' => $customer->id, 'document_date' => now()->toDateString(),
+            'type' => 'sale', 'sale_channel' => 'pos', 'contact_id' => $customer->id, 'document_date' => now('Asia/Dhaka')->subDays(28)->toDateString(),
             'payment_method' => 'cash', 'amount_paid' => 60,
             'items' => [['product_id' => $product->id, 'quantity' => 2, 'unit_price' => 50]],
         ])->assertCreated();
@@ -47,6 +71,7 @@ class ContactDirectoryTest extends TestCase
             ->assertJsonPath('0.area', 'Dhanmondi')
             ->assertJsonPath('0.category', 'Retail')
             ->assertJsonPath('0.credit_limit', '5000.00')
+            ->assertJsonPath('0.last_purchase_days', 28)
             ->assertJsonPath('0.sales_total', '100.00')
             ->assertJsonPath('0.paid_total', '60.00')
             ->assertJsonPath('0.balance_total', '290.00');
