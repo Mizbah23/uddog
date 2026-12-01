@@ -8,6 +8,7 @@ use App\Models\Contact;
 use App\Models\Document;
 use App\Models\DocumentItem;
 use App\Models\Expense;
+use App\Models\OpeningDuePayment;
 use App\Models\Organization;
 use App\Models\Product;
 use App\Models\StockMovement;
@@ -427,13 +428,16 @@ class ReportController extends Controller
     {
         $salesByContact = Document::query()->where('organization_id', $organizationId)->where('branch_id', $branchId)->whereIn('type', ['sale', 'resale', 'sale_return'])
             ->get()->groupBy('contact_id');
+        $openingPayments = OpeningDuePayment::query()->where('organization_id', $organizationId)
+            ->selectRaw('contact_id, SUM(amount) as total')->groupBy('contact_id')->pluck('total', 'contact_id');
         $rows = Contact::query()->where('organization_id', $organizationId)->whereIn('type', ['customer', 'both'])->orderBy('name')->get()
-            ->map(function (Contact $contact) use ($salesByContact) {
+            ->map(function (Contact $contact) use ($salesByContact, $openingPayments) {
+                $openingPaid = (float) $openingPayments->get($contact->id, 0);
                 $entries = $salesByContact->get($contact->id, collect());
                 $sales = $entries->whereIn('type', ['sale', 'resale']);
                 $creditReturns = $entries->where('type', 'sale_return')->filter(fn (Document $entry) => ! $entry->payment_method || $entry->payment_method === 'credit')->sum('total');
 
-                return ['customer' => $contact->name, 'phone' => $contact->phone ?? '—', 'sales_count' => $sales->count(), 'sales' => $sales->sum(fn ($document) => (float) $document->total), 'paid' => $sales->sum(fn ($document) => (float) $document->amount_paid), 'due' => $sales->sum(fn ($document) => (float) $document->total - (float) $document->amount_paid) - $creditReturns + (float) $contact->opening_due, 'credit_limit' => (float) $contact->credit_limit];
+                return ['customer' => $contact->name, 'phone' => $contact->phone ?? '—', 'sales_count' => $sales->count(), 'sales' => $sales->sum(fn ($document) => (float) $document->total), 'paid' => $sales->sum(fn ($document) => (float) $document->amount_paid) + $openingPaid, 'due' => $sales->sum(fn ($document) => (float) $document->total - (float) $document->amount_paid) - $creditReturns + (float) $contact->opening_due - $openingPaid, 'credit_limit' => (float) $contact->credit_limit];
             })->values();
 
         return $this->table(['Customer', 'Phone', 'Sales count', 'Sales', 'Paid', 'Due', 'Credit limit'], $rows, ['sales' => $rows->sum('sales'), 'paid' => $rows->sum('paid'), 'due' => $rows->sum('due')]);

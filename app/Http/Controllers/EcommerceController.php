@@ -370,6 +370,10 @@ class EcommerceController extends Controller
                 $number = strtoupper(Str::random(5));
             } while (EcommerceOrder::query()->where('number', $number)->exists());
 
+            if ($organization->setup()['ecommerce']['customer_tracking'] ?? false) {
+                $this->onlineCustomer($organization, $data['customer_name'], $data['phone'], $data['address'].', '.$deliveryArea['name']);
+            }
+
             return EcommerceOrder::create([
                 'organization_id' => $organization->id, 'branch_id' => $branch->id, 'checkout_token' => $data['checkout_token'],
                 'number' => $number, 'customer_name' => $data['customer_name'], 'phone' => $data['phone'],
@@ -482,6 +486,19 @@ class EcommerceController extends Controller
             'data' => collect($customers)->sortByDesc('last_flagged_at')->values(),
             'flags_available' => $available,
         ])->header('Cache-Control', 'no-store');
+    }
+
+    private function onlineCustomer(Organization $organization, string $name, string $phone, string $address): Contact
+    {
+        $phoneKey = fn (string $value): string => $this->nationalPhone($value) ?? preg_replace('/\D/', '', $value);
+        $key = $phoneKey($phone);
+        $customer = Contact::query()->where('organization_id', $organization->id)->whereNotNull('phone')
+            ->orderBy('id')->get()->first(fn (Contact $contact): bool => $phoneKey($contact->phone) === $key);
+        if ($customer) {
+            return $customer;
+        }
+
+        return Contact::create(['organization_id' => $organization->id, 'type' => 'customer', 'name' => $name, 'phone' => $phone, 'address' => $address, 'active' => true]);
     }
 
     private function nationalPhone(string $phone): ?string
@@ -613,8 +630,7 @@ class EcommerceController extends Controller
                         throw ValidationException::withMessages(['order' => 'An ordered product is no longer available online.']);
                     }
                 }
-                $customer = Contact::query()->where('organization_id', $organization->id)->whereIn('type', ['customer', 'both'])->where('phone', $saved->phone)->first();
-                $customer ??= Contact::create(['organization_id' => $organization->id, 'type' => 'customer', 'name' => $saved->customer_name, 'phone' => $saved->phone, 'address' => $saved->address]);
+                $customer = $this->onlineCustomer($organization, $saved->customer_name, $saved->phone, $saved->address);
                 $sale = $inventory->createDocument([
                     'type' => 'sale', 'contact_id' => $customer->id, 'document_date' => now('Asia/Dhaka')->toDateString(),
                     'payment_type' => 'due', 'payment_method' => 'credit', 'discount' => 0, 'tax' => 0, 'delivery_cost' => $saved->delivery_cost,
