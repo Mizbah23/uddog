@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Document extends TenantModel
 {
-    protected $fillable = ['organization_id', 'branch_id', 'number', 'type', 'sale_channel', 'contact_id', 'purchase_id', 'sale_id', 'document_date', 'subtotal', 'discount', 'tax', 'delivery_cost', 'interest_rate', 'interest_amount', 'gold_exchange_weight', 'gold_exchange_purity', 'gold_exchange_rate', 'gold_exchange_value', 'total', 'payment_method', 'payment_type', 'amount_paid', 'down_payment', 'installment_count', 'installment_frequency', 'installment_start_date', 'first_installment_date', 'notes', 'created_by'];
+    protected $fillable = ['organization_id', 'branch_id', 'number', 'type', 'sale_channel', 'customer_point_rate', 'contact_id', 'purchase_id', 'sale_id', 'document_date', 'subtotal', 'discount', 'tax', 'delivery_cost', 'interest_rate', 'interest_amount', 'gold_exchange_weight', 'gold_exchange_purity', 'gold_exchange_rate', 'gold_exchange_value', 'total', 'payment_method', 'payment_type', 'amount_paid', 'down_payment', 'installment_count', 'installment_frequency', 'installment_start_date', 'first_installment_date', 'notes', 'created_by'];
 
     protected $appends = ['stock_profit', 'total_profit', 'balance_due', 'payment_status', 'correction_version'];
 

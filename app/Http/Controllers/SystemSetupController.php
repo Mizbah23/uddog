@@ -54,8 +54,9 @@ class SystemSetupController extends Controller
             'company.name' => ['required_with:company', 'string', 'max:255', Rule::unique('organizations', 'name')->ignore($organization)],
             'company.phone' => ['nullable', 'string', 'max:50'],
             'company.address' => ['nullable', 'string', 'max:1000'],
-            'sales' => ['required', 'array:show_invoice_discount_tax,manual_unit_price,allow_due_sales,allow_installment_sales,allow_sales_returns,allow_resales,default_payment_method'],
+            'sales' => ['required', 'array:customer_point_rate,show_invoice_discount_tax,manual_unit_price,allow_due_sales,allow_installment_sales,allow_sales_returns,allow_resales,default_payment_method'],
             'sales.show_invoice_discount_tax' => ['sometimes', 'boolean'],
+            'sales.customer_point_rate' => ['sometimes', 'required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:999999999999.99'],
             'sales.manual_unit_price' => ['sometimes', 'boolean'],
             'sales.allow_due_sales' => ['required', 'boolean'],
             'sales.allow_installment_sales' => ['required', 'boolean'],
@@ -133,6 +134,7 @@ class SystemSetupController extends Controller
                         'sales' => [
                             ...$data['sales'],
                             'show_invoice_discount_tax' => (bool) ($data['sales']['show_invoice_discount_tax'] ?? $current->setup()['sales']['show_invoice_discount_tax']),
+                            'customer_point_rate' => $current->customer_points_enabled ? ($data['sales']['customer_point_rate'] ?? $current->setup()['sales']['customer_point_rate']) : $current->setup()['sales']['customer_point_rate'],
                             'manual_unit_price' => (bool) ($data['sales']['manual_unit_price'] ?? $current->setup()['sales']['manual_unit_price']),
                         ],
                         'ecommerce' => $branding,

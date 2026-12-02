@@ -67,9 +67,10 @@ class ContactDirectoryController extends Controller
         $openingPayments = $type === 'customer' ? OpeningDuePayment::query()->where('organization_id', $organizationId)
             ->selectRaw('contact_id, SUM(amount) as total')->groupBy('contact_id')->pluck('total', 'contact_id') : collect();
 
+        $points = $type === 'customer' ? $this->customerPoints($organizationId, $branchIds) : [];
         $today = Carbon::today('Asia/Dhaka');
 
-        return response()->json($contacts->map(function (Contact $contact) use ($metrics, $type, $openingPayments, $today) {
+        return response()->json($contacts->map(function (Contact $contact) use ($metrics, $type, $openingPayments, $today, $points) {
             $metric = $metrics[$contact->id] ?? ['gross' => 0, 'returns' => 0, 'paid' => 0];
             $total = $metric['gross'] - $metric['returns'];
             $openingPaid = (float) $openingPayments->get($contact->id, 0);
@@ -78,6 +79,7 @@ class ContactDirectoryController extends Controller
             return [
                 ...$contact->toArray(),
                 ...($type === 'customer' ? [
+                    'customer_points' => $points[$contact->id] ?? 0,
                     'last_purchase_days' => isset($metric['last_purchase_date'])
                         ? max(0, (int) Carbon::parse($metric['last_purchase_date'], 'Asia/Dhaka')->startOfDay()->diffInDays($today))
                         : null,
@@ -88,6 +90,27 @@ class ContactDirectoryController extends Controller
                 'balance_total' => number_format($total - $paid + ($type === 'customer' ? (float) $contact->opening_due : (float) $contact->opening_payable), 2, '.', ''),
             ];
         })->values());
+    }
+
+    private function customerPoints(int $organizationId, array $branchIds): array
+    {
+        $points = [];
+        $sales = Document::query()->where('documents.organization_id', $organizationId)
+            ->whereIn('documents.branch_id', $branchIds)->whereNotNull('customer_point_rate')
+            ->select(['documents.id', 'documents.contact_id', 'documents.subtotal', 'documents.discount', 'documents.customer_point_rate'])
+            ->selectSub(Document::query()->from('documents as returns')
+                ->whereColumn('returns.organization_id', 'documents.organization_id')
+                ->whereColumn('returns.sale_id', 'documents.id')->where('returns.type', 'sale_return')
+                ->selectRaw('SUM(returns.subtotal - returns.discount)'), 'returned_value');
+
+        foreach ($sales->lazyById(1000, 'documents.id', 'id') as $sale) {
+            $net = CashBalanceService::cents($sale->subtotal) - CashBalanceService::cents($sale->discount)
+                - CashBalanceService::cents($sale->returned_value ?? 0);
+            $points[$sale->contact_id] = ($points[$sale->contact_id] ?? 0)
+                + intdiv(max(0, $net), CashBalanceService::cents($sale->customer_point_rate));
+        }
+
+        return $points;
     }
 
     private function metrics(int $organizationId, string $type, array $branchIds): array

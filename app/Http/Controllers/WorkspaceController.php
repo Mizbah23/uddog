@@ -74,6 +74,7 @@ class WorkspaceController extends Controller
             'gold_store' => (bool) ($organization?->gold_store ?? false),
             'ecommerce_enabled' => (bool) ($organization?->ecommerce_enabled ?? false),
             'storefront_url' => $storefrontHost ? 'https://'.$storefrontHost.'/' : '/online-store',
+            'customer_points_enabled' => (bool) $organization?->customer_points_enabled,
             'shared_stock_sales' => (bool) ($organization?->shared_stock_sales ?? false),
             'annual_renew_fees' => Organization::ANNUAL_RENEW_FEES,
             'package_limit_defaults' => Organization::PACKAGE_LIMITS,
