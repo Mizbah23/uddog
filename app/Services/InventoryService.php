@@ -141,7 +141,14 @@ class InventoryService
             $paymentTerms = $this->paymentTerms([...$data, 'gold_exchange_value' => self::money($exchange['value'])], $type, $saleChannel, $totalCents);
             $totalCents += $paymentTerms['interest_amount'] ?? 0;
 
+            $pointRate = null;
+            if ($organization->customer_points_enabled && in_array($type, ['sale', 'resale'], true)
+                && Contact::query()->where('organization_id', $organizationId)->whereKey($data['contact_id'])->where('is_default', false)->exists()) {
+                $pointRate = $organization->setup()['sales']['customer_point_rate'];
+            }
+
             $document = Document::create([
+                'customer_point_rate' => $pointRate,
                 'organization_id' => $organizationId,
                 'branch_id' => $branchId,
                 'number' => 'TMP-'.bin2hex(random_bytes(12)),
