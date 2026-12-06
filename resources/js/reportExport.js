@@ -71,7 +71,7 @@ export async function saveStandardReport({ root, company, title, subtitle, summa
     }
     draw(current);
   }
-  const cells = element => [...element.cells].map(cell => cell.textContent.trim().replace(/\s+/g, ' '));
+  const cells = element => [...element.cells].map(cell => (cell.querySelector(compact ? '.report-heading-compact' : '.report-heading-full')?.textContent ?? cell.textContent).trim().replace(/\s+/g, ' '));
   page();
   for (const line of summary) row(layout([line]));
   y += 15;
