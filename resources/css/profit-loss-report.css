@@ -205,3 +205,10 @@
     overflow-wrap: anywhere;
   }
 }
+
+.report-heading-compact { display: none; }
+
+@media print {
+  .cash-movement-sheet .report-heading-full { display: none; }
+  .cash-movement-sheet .report-heading-compact { display: inline; }
+}
