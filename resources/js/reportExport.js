@@ -10,12 +10,16 @@ function wrap(context, text, width) {
   return lines;
 }
 
-export async function saveStandardReport({ root, company, title, subtitle, summary, generated, filename, format }) {
+export async function saveStandardReport({ root, company, title, subtitle, summary, generated, filename, format, compact = false }) {
   await document.fonts.ready;
   const tables = [...root.querySelectorAll('table')];
   const columnCount = Math.max(1, ...tables.map(table => Math.max(1, ...[...table.rows].map(row => row.cells.length))));
-  const width = Math.max(1500, columnCount * 180 + 80);
-  const height = 1200;
+  const width = compact ? Math.max(1600, columnCount * 115 + 48) : Math.max(1500, columnCount * 180 + 80);
+  const height = compact ? Math.round(width * 842 / 595) : 1200;
+  const inset = compact ? 24 : 40;
+  const padding = compact ? 5 : 12;
+  const lineHeight = compact ? 21 : 23;
+  let headers = [];
   const pages = [];
   let context;
   let y;
@@ -42,30 +46,52 @@ export async function saveStandardReport({ root, company, title, subtitle, summa
     pages.push(canvas);
     y = 170;
   }
-  function row(values, header = false) {
-    const cellWidth = (width - 80) / values.length;
-    context.font = `${header ? '700' : '400'} 16px Arial, sans-serif`;
-    const lines = values.map(value => wrap(context, value, cellWidth - 24));
-    const rowHeight = Math.max(40, Math.max(...lines.map(value => value.length)) * 23 + 18);
-    if (y + rowHeight > height - 65) page();
-    context.font = `${header ? '700' : '400'} 16px Arial, sans-serif`;
+  function layout(values, header = false) {
+    const cellWidth = (width - 2 * inset) / values.length;
+    const font = `${header ? '700' : '400'} ${compact ? 19 : 16}px Arial, sans-serif`;
+    context.font = font;
+    const lines = values.map(value => wrap(context, value, cellWidth - 2 * padding));
+    const rowHeight = Math.max(compact ? 28 : 40, Math.max(...lines.map(value => value.length)) * lineHeight + (compact ? 7 : 18));
+    return { cellWidth, font, lines, rowHeight, header };
+  }
+  function draw({ cellWidth, font, lines, rowHeight, header }) {
+    context.font = font;
     context.fillStyle = header ? '#edeaff' : '#faf9fe';
-    context.fillRect(40, y, width - 80, rowHeight);
+    context.fillRect(inset, y, width - 2 * inset, rowHeight);
     context.fillStyle = '#414154';
-    lines.forEach((cell, index) => cell.forEach((line, lineIndex) => context.fillText(line, 52 + index * cellWidth, y + 26 + lineIndex * 23)));
+    lines.forEach((cell, index) => cell.forEach((line, lineIndex) => context.fillText(line, inset + padding + index * cellWidth, y + (compact ? 20 : 26) + lineIndex * lineHeight)));
     context.strokeStyle = '#e7e4f2';
-    context.strokeRect(40, y, width - 80, rowHeight);
+    context.strokeRect(inset, y, width - 2 * inset, rowHeight);
     y += rowHeight;
   }
+  function row(current) {
+    if (y + current.rowHeight > height - 65) {
+      page();
+      headers.forEach(draw);
+    }
+    draw(current);
+  }
+  const cells = element => [...element.cells].map(cell => cell.textContent.trim().replace(/\s+/g, ' '));
   page();
-  for (const line of summary) row([line]);
+  for (const line of summary) row(layout([line]));
   y += 15;
   for (const table of tables) {
-    for (const element of table.rows) {
-      if (element.closest('table') !== table) continue;
-      const values = [...element.cells].map(cell => cell.textContent.trim().replace(/\s+/g, ' '));
-      if (values.length) row(values, element.parentElement.tagName === 'THEAD');
+    const ownRows = [...table.rows].filter(element => element.closest('table') === table);
+    headers = ownRows.filter(element => element.parentElement.tagName === 'THEAD').map(element => layout(cells(element), true));
+    const body = ownRows.filter(element => element.parentElement.tagName !== 'THEAD' && element.cells.length);
+    const headerHeight = headers.reduce((total, header) => total + header.rowHeight, 0);
+    let remaining = body;
+    if (body.length) {
+      const first = layout(cells(body[0]));
+      if (y + headerHeight + first.rowHeight > height - 65) page();
+      headers.forEach(draw);
+      draw(first);
+      remaining = body.slice(1);
+    } else {
+      headers.forEach(draw);
     }
+    for (const element of remaining) row(layout(cells(element)));
+    headers = [];
     y += 20;
   }
   if (format === 'pdf') saveCanvasPagesPdf(pages, filename);
