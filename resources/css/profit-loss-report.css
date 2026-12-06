@@ -212,3 +212,21 @@
   .cash-movement-sheet .report-heading-full { display: none; }
   .cash-movement-sheet .report-heading-compact { display: inline; }
 }
+
+@media screen {
+  .cash-movement-sheet .standard-report-summary {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+  }
+
+  .cash-movement-sheet .standard-report-stat {
+    min-width: 0;
+    padding: 16px;
+  }
+
+  .cash-movement-sheet .standard-report-stat strong {
+    color: #382d88;
+    font-size: clamp(1.125rem, 1rem + .45vw, 1.5rem);
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+}
