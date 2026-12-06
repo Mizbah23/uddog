@@ -2679,7 +2679,7 @@ async function stopSupportSession() {
             <p v-if="!reportLoading && reportResult.rows.length" class="profit-loss-note">{{ translate('Sales returns reduce quantity, sales and cost. Sales exclude tax; stock profit includes the allocated invoice discount.', language) }}</p>
             <footer v-if="!reportLoading && reportResult.rows.length" class="profit-loss-footer"><div class="profit-loss-signatures"><div><span></span><strong>{{ translate('Prepared by:', language) }}</strong></div><div><span></span><strong>{{ translate('Verified by:', language) }}</strong></div><div><span></span><strong>{{ translate('Approved by:', language) }}</strong></div></div><p>{{ reportGeneratedLabel }}</p></footer>
           </section>
-          <section v-else class="profit-loss-sheet standard-report-sheet" :class="{ 'general-ledger-sheet': reportKind === 'general_ledger' }" :aria-label="`${activeReport.label} report`">
+          <section v-else class="profit-loss-sheet standard-report-sheet" :class="{ 'general-ledger-sheet': reportKind === 'general_ledger', 'cash-movement-sheet': reportKind === 'cash_movement' }" :aria-label="`${activeReport.label} report`">
             <div class="profit-loss-sheet-header"><small>{{ translate('BUSINESS INSIGHTS', language) }}</small><strong>{{ session.user.organization?.name || translate('Company / store', language) }}</strong><span>{{ translate(activeReport.label, language) }} · {{ standardReportPeriod }} · {{ translate(reportBranchName, language) }}</span></div>
             <div v-if="reportLoading" class="profit-loss-sheet-status">{{ translate('Loading report…', language) }}</div>
             <template v-else>

@@ -175,3 +175,33 @@
   .standard-report-summary, .standard-report-table thead th, .stock-report-table th, .stock-report-table td { print-color-adjust: exact; }
   .profit-loss-sheet-header, .profit-loss-table .profit-loss-groups th, .profit-loss-table .profit-loss-columns th, .profit-loss-total, .profit-loss-net { print-color-adjust: exact; }
 }
+
+@page cashMovementPage { size: A4 portrait; margin: 9mm; }
+
+@media print {
+  .standard-report-sheet.cash-movement-sheet {
+    page: cashMovementPage;
+    min-width: 0;
+    max-width: 100%;
+    overflow: visible;
+  }
+
+  .cash-movement-sheet .standard-report-table {
+    width: 100%;
+    table-layout: fixed;
+  }
+
+  .cash-movement-sheet .standard-report-table th,
+  .cash-movement-sheet .standard-report-table td {
+    padding: 4px 2px;
+    font-size: 7pt;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .cash-movement-sheet .report-reference-link {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
