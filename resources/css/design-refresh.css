@@ -1011,3 +1011,23 @@ body {
 }
 .invoice-return-link:hover { color: #42369f; }
 .invoice-return-link:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+
+@media print {
+  .invoice-sheet:not(.invoice-sheet-pos) { padding: 3mm; }
+  .invoice-sheet:not(.invoice-sheet-pos) .invoice-company { padding-bottom: 7px; }
+  .invoice-sheet:not(.invoice-sheet-pos) .invoice-company h3 { font-size: 12pt; font-weight: 600; }
+  .invoice-sheet:not(.invoice-sheet-pos) .invoice-meta { padding: 8px 0; gap: 8px; }
+  .invoice-sheet:not(.invoice-sheet-pos) .invoice-table-wrap { overflow: visible; }
+  .invoice-sheet:not(.invoice-sheet-pos) .invoice-table { width: 100%; min-width: 0; }
+  .invoice-sheet:not(.invoice-sheet-pos) .invoice-table thead { display: table-header-group; }
+  .invoice-sheet:not(.invoice-sheet-pos) .invoice-table tr { break-inside: avoid; }
+  .invoice-sheet:not(.invoice-sheet-pos) .invoice-table :is(th, td) {
+    padding: 3px 5px;
+    font-size: 8.5pt;
+    line-height: 1.25;
+  }
+  .invoice-sheet:not(.invoice-sheet-pos) .invoice-table td strong { font-weight: 400; }
+  .invoice-sheet:not(.invoice-sheet-pos) .invoice-summary { margin-top: 8px; }
+  .invoice-sheet:not(.invoice-sheet-pos) .invoice-totals { gap: 3px; }
+  .invoice-sheet:not(.invoice-sheet-pos) .invoice-footer { margin-top: 10px; padding-top: 6px; }
+}

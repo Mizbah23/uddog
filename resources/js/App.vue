@@ -2635,7 +2635,7 @@ async function stopSupportSession() {
           <button v-if="!isReportView" type="button" class="reports-catalog-back" @click="reportDetailOpen = false"><ArrowLeft :size="17" /> All reports</button>
           <div v-if="isReportView" class="page-heading"><div><span class="eyebrow">BUSINESS INSIGHTS</span><h1>{{ activeReport.label }}</h1><p>{{ activeReport.description }} · {{ reportBranchName }}</p></div>
             <div v-if="!reportLoading && reportCanExport" class="report-action-group" aria-label="Report actions">
-              <button type="button" class="report-icon-action" title="Print" aria-label="Print" data-tooltip="Print" @click="printReport"><Printer :size="19" /></button>
+              <button v-if="reportKind !== 'cash_movement'" type="button" class="report-icon-action" title="Print" aria-label="Print" data-tooltip="Print" @click="printReport"><Printer :size="19" /></button>
               <button type="button" class="report-icon-action" title="Save as PDF" aria-label="Save as PDF" data-tooltip="Save as PDF" :disabled="reportSaveBusy" @click="saveReportFile('pdf')"><FileText :size="19" /></button>
               <button type="button" class="report-icon-action" title="Save as image" aria-label="Save as image" data-tooltip="Save as image" :disabled="reportSaveBusy" @click="saveReportFile('image')"><ImageIcon :size="19" /></button>
               <button v-if="!['profit_loss', 'product_ledger'].includes(reportKind)" type="button" class="report-icon-action" title="Export CSV" aria-label="Export CSV" data-tooltip="Export CSV" @click="exportReportCsv"><ArrowDownRight :size="19" /></button>
