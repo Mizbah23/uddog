@@ -1121,6 +1121,7 @@ async function saveReportFile(format) {
         generated: reportGeneratedLabel.value,
         filename: `${reportKind.value}-${reportExportContext.value.filters.date_from || 'all'}-to-${reportExportContext.value.filters.date_to || 'all'}-${reportExportContext.value.branchId}`,
         format,
+        compact: reportKind.value === 'cash_movement' && format === 'pdf',
       });
     }
   } catch (exception) { error.value = exception.message || 'Could not save this report.'; }
