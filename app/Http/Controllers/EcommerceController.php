@@ -314,14 +314,20 @@ class EcommerceController extends Controller
     {
         $organization = $this->publicStore($request);
         $branch = $this->storefrontBranch($organization);
+        if (is_string($request->input('phone'))) {
+            $request->merge(['phone' => preg_replace('/[\s()-]+/u', '', strtr($request->input('phone'), array_combine(
+                preg_split('//u', '০১২৩৪৫৬৭৮৯', -1, PREG_SPLIT_NO_EMPTY),
+                str_split('0123456789'),
+            )))]);
+        }
         $data = $request->validate([
             'checkout_token' => ['required', 'uuid'], 'customer_name' => ['required', 'string', 'max:100'],
-            'phone' => ['required', 'string', 'regex:/\A\+?[0-9]{7,15}\z/D'], 'address' => ['required', 'string', 'max:1000'],
+            'phone' => ['required', 'string', 'regex:/\A(?:0|\+?880|00880)1[3-9][0-9]{8}\z/'], 'address' => ['required', 'string', 'max:1000'],
             'delivery_area' => ['required', 'string', 'max:100'],
             'notes' => ['nullable', 'string', 'max:1000'], 'expected_total' => ['required', 'numeric', 'min:0', 'max:999999999999.99'],
             'items' => ['required', 'array', 'min:1', 'max:50'], 'items.*.product_id' => ['required', 'integer', 'distinct'],
             'items.*.quantity' => ['required', 'numeric', 'gt:0', 'max:999999', 'decimal:0,3'],
-        ]);
+        ], ['phone.regex' => 'Enter a valid Bangladeshi mobile number, such as 01712345678 or +8801712345678.']);
         $order = DB::connection(app(TenantContext::class)->connectionName())->transaction(function () use ($organization, $branch, $data): EcommerceOrder {
             DB::connection(app(TenantContext::class)->connectionName())->table('organizations')->where('id', $organization->id)->lockForUpdate()->first();
             $existing = EcommerceOrder::query()->where('organization_id', $organization->id)->where('checkout_token', $data['checkout_token'])->first();

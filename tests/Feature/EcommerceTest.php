@@ -34,6 +34,22 @@ class EcommerceTest extends TestCase
         return ['checkout_token' => (string) Str::uuid(), 'customer_name' => 'Online Customer', 'phone' => '01812345678', 'address' => 'Dhaka delivery address', 'delivery_area' => 'Dhaka', 'expected_total' => '50.00', 'items' => [['product_id' => $product->id, 'quantity' => 2]]];
     }
 
+    public function test_checkout_requires_a_bangladeshi_mobile_number(): void
+    {
+        [, $product] = $this->records();
+        $url = 'http://liton.uddog-soft.com/online-store/orders';
+
+        foreach (['+14155552671', '01112345678', '0171234567'] as $phone) {
+            $this->postJson($url, [...$this->checkout($product), 'phone' => $phone])
+                ->assertUnprocessable()->assertJsonValidationErrors('phone');
+        }
+        $this->assertDatabaseCount('ecommerce_orders', 0);
+
+        $this->postJson($url, [...$this->checkout($product), 'phone' => '+৮৮০ ১৭১২-৩৪৫৬৭৮'])
+            ->assertCreated();
+        $this->assertDatabaseHas('ecommerce_orders', ['phone' => '+8801712345678']);
+    }
+
     public function test_customer_tracking_reuses_phone_matches_without_changing_existing_contacts(): void
     {
         [$owner, $product] = $this->records();
