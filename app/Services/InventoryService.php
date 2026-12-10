@@ -149,6 +149,7 @@ class InventoryService
 
             $document = Document::create([
                 'customer_point_rate' => $pointRate,
+                ...($pointRate !== null ? ['customer_points_per_threshold' => $organization->setup()['sales']['customer_points_per_threshold']] : []),
                 'organization_id' => $organizationId,
                 'branch_id' => $branchId,
                 'number' => 'TMP-'.bin2hex(random_bytes(12)),

@@ -65,6 +65,7 @@ class Organization extends Model
                 'allow_due_sales' => true,
                 'manual_unit_price' => false,
                 'customer_point_rate' => 100,
+                'customer_points_per_threshold' => 1,
                 'show_invoice_discount_tax' => true,
                 'allow_installment_sales' => true,
                 'allow_sales_returns' => true,
