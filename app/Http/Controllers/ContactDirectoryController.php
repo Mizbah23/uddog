@@ -97,7 +97,7 @@ class ContactDirectoryController extends Controller
         $points = [];
         $sales = Document::query()->where('documents.organization_id', $organizationId)
             ->whereIn('documents.branch_id', $branchIds)->whereNotNull('customer_point_rate')
-            ->select(['documents.id', 'documents.contact_id', 'documents.subtotal', 'documents.discount', 'documents.customer_point_rate'])
+            ->select(['documents.id', 'documents.contact_id', 'documents.subtotal', 'documents.discount', 'documents.customer_point_rate', 'documents.customer_points_per_threshold'])
             ->selectSub(Document::query()->from('documents as returns')
                 ->whereColumn('returns.organization_id', 'documents.organization_id')
                 ->whereColumn('returns.sale_id', 'documents.id')->where('returns.type', 'sale_return')
@@ -107,7 +107,7 @@ class ContactDirectoryController extends Controller
             $net = CashBalanceService::cents($sale->subtotal) - CashBalanceService::cents($sale->discount)
                 - CashBalanceService::cents($sale->returned_value ?? 0);
             $points[$sale->contact_id] = ($points[$sale->contact_id] ?? 0)
-                + intdiv(max(0, $net), CashBalanceService::cents($sale->customer_point_rate));
+                + intdiv(max(0, $net), CashBalanceService::cents($sale->customer_point_rate)) * (int) $sale->customer_points_per_threshold;
         }
 
         return $points;

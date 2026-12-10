@@ -40,7 +40,7 @@ class ContactDirectoryTest extends TestCase
     public function test_customer_and_supplier_directories_show_profile_and_financial_totals(): void
     {
         $user = User::factory()->admin()->create();
-        $user->organization->update(['customer_points_enabled' => true, 'system_settings' => ['sales' => ['customer_point_rate' => 50]]]);
+        $user->organization->update(['customer_points_enabled' => true, 'system_settings' => ['sales' => ['customer_point_rate' => 50, 'customer_points_per_threshold' => 3]]]);
         $supplier = Contact::create([
             'organization_id' => $user->organization_id, 'name' => 'North Supplier', 'company' => 'North Trading',
             'type' => 'supplier', 'phone' => '01710000000', 'address' => 'Uttara, Dhaka', 'opening_payable' => 40, 'active' => true,
@@ -72,7 +72,7 @@ class ContactDirectoryTest extends TestCase
             ->assertJsonPath('0.area', 'Dhanmondi')
             ->assertJsonPath('0.category', 'Retail')
             ->assertJsonPath('0.credit_limit', '5000.00')
-            ->assertJsonPath('0.customer_points', 2)
+            ->assertJsonPath('0.customer_points', 6)
             ->assertJsonPath('0.last_purchase_days', 28)
             ->assertJsonPath('0.sales_total', '100.00')
             ->assertJsonPath('0.paid_total', '60.00')
