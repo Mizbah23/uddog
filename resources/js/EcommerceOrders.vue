@@ -4,6 +4,7 @@ import CourierSettings from './CourierSettings.vue';
 import { translate } from './localization';
 const props = defineProps({ storefrontUrl: { type: String, default: '/online-store' }, api: Function, money: Function, date: Function, language: String });
 const emit = defineEmits(['updated']);
+const courierNotice = ref('');
 const orders = ref([]); const currentPage = ref(1); const lastPage = ref(1); const busy = ref(false); const error = ref('');
 const courierEnabled = ref(null);
 const courierSaving = ref(false);
@@ -73,11 +74,14 @@ async function process(order, action) {
     accept: t('Accept this order and create a due sale? Stock will be deducted. Record the payment after collecting it.'),
   };
   if (busy.value || courierSaving.value || (action === 'place' && courierEnabled.value === null) || !confirm(confirmation[action] || `Update order: ${action}?`)) return;
-  busy.value = true; error.value = '';
+  busy.value = true; error.value = ''; courierNotice.value = '';
   try {
     const body = { action };
     if (action === 'confirm_courier') body.tracking_code = trackingCodes.value[order.id]?.trim();
-    await props.api(`ecommerce/orders/${order.id}/process`, { method: 'POST', body });
+    const updated = await props.api(`ecommerce/orders/${order.id}/process`, { method: 'POST', body });
+    if (action === 'place' && updated.courier_booking?.state === 'booked') {
+      courierNotice.value = `${order.number} · ${t('Steadfast courier request sent.')}`;
+    }
     delete trackingCodes.value[order.id];
     await load(currentPage.value);
     emit('updated');
@@ -92,6 +96,7 @@ onMounted(() => load());
     <div class="page-heading"><div><span class="eyebrow">E-COMMERCE</span><h1>{{ t('Online orders') }}</h1><p>{{ t('Cash-on-delivery requests wait here for your confirmation. Accepting an order creates a due sale and deducts stock.') }}</p></div><a class="btn-primary-app" :href="storefrontUrl" target="_blank" rel="noopener">{{ t('Open online store') }} ↗</a></div>
     <p class="payment-plan-note">{{ t('Your storefront uses your active default branch. Set the branch phone and address so customers can contact your store. Product visibility is managed in Products.') }}</p>
     <div v-if="error" class="alert-box error" role="alert">{{ error }}</div>
+    <div v-if="courierNotice" class="payment-plan-note" role="status">{{ courierNotice }}</div>
     <CourierSettings :api="api" :language="language" :disabled="busy" @loaded="courierEnabled = $event" @saving="courierSaving = $event" />
     <div class="table-toolbar">
       <h2>{{ t('Online orders') }}</h2>
@@ -132,7 +137,7 @@ onMounted(() => load());
       <p v-else-if="order.courier_booking?.state === 'booking'">{{ t('Booking in progress. Refresh to check the result.') }}</p>
       <p v-else-if="order.courier_booking?.state === 'credentials_rejected'">{{ t('Steadfast rejected the credentials. Update courier settings before retrying.') }}</p>
       <button v-if="!order.processed_by && ['expired', 'cancelled'].includes(order.status)" class="btn-secondary-app small" :disabled="busy" @click="process(order, 'cancel')">Close order</button>
-      <div class="online-order-actions"><button v-if="order.status === 'delivered'" class="btn-primary-app small" :disabled="busy" @click="process(order, 'receive')">Money received (cash)</button><strong v-if="order.status === 'money_received'">Money received</strong><button v-if="order.status === 'pending'" class="btn-secondary-app small" :disabled="busy" @click="process(order, 'reject')">Reject order</button><button v-if="order.status === 'accepted' && !needsCourierReview(order) && order.courier_booking?.state !== 'booking'" class="btn-primary-app small" :disabled="busy || courierSaving || courierEnabled === null" @click="process(order, 'place')">{{ t(courierEnabled ? 'Book courier' : 'Order placed') }}</button><button v-if="order.status === 'placed'" class="btn-primary-app small" :disabled="busy" @click="process(order, 'deliver')">Delivered</button><strong v-if="order.status === 'accepted'">Order confirmed</strong></div>
+      <div class="online-order-actions"><button v-if="order.status === 'delivered'" class="btn-primary-app small" :disabled="busy" @click="process(order, 'receive')">Money received (cash)</button><strong v-if="order.status === 'money_received'">Money received</strong><button v-if="order.status === 'pending'" class="btn-secondary-app small" :disabled="busy" @click="process(order, 'reject')">Reject order</button><button v-if="order.status === 'accepted' && !needsCourierReview(order) && order.courier_booking?.state !== 'booking'" class="btn-primary-app small" :disabled="busy || courierSaving || courierEnabled === null" @click="process(order, 'place')">{{ t(courierEnabled ? 'Send to Steadfast' : 'Order placed') }}</button><button v-if="order.status === 'placed'" class="btn-primary-app small" :disabled="busy" @click="process(order, 'deliver')">Delivered</button><strong v-if="order.status === 'accepted'">Order confirmed</strong></div>
       <div v-for="item in order.items" :key="item.product_id" class="detail-line"><span>{{ item.name }}</span><span>{{ item.quantity }} {{ item.unit }} × {{ money(item.unit_price) }}</span><strong>{{ money(item.line_total) }}</strong></div>
       <div v-if="flagsAvailable" class="order-flag-actions">
         <button v-if="order.flagged_at" type="button" class="btn-secondary-app small" :disabled="busy" @click="updateFlag(order, false)">{{ t('Remove flag') }}</button>
