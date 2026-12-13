@@ -66,6 +66,7 @@ Route::prefix('api')->middleware(ResolveTenant::class)->group(function () {
             Route::put('ecommerce/orders/{order}/flag', [EcommerceController::class, 'updateOrderFlag'])->whereNumber('order')->middleware(['role:admin', 'permission:sales']);
             Route::get('ecommerce/courier', [EcommerceController::class, 'courierSettings'])->middleware(['role:admin', 'permission:sales']);
             Route::put('ecommerce/courier', [EcommerceController::class, 'updateCourierSettings'])->middleware(['role:admin', 'permission:sales']);
+            Route::get('ecommerce/orders/{order}/courier-status', [EcommerceController::class, 'courierStatus'])->middleware(['role:admin', 'permission:sales', 'throttle:30,1']);
             Route::post('ecommerce/orders/{order}/process', [EcommerceController::class, 'process'])->middleware(['role:admin', 'permission:sales']);
             Route::put('products/{product}/ecommerce', [EcommerceController::class, 'visibility'])->middleware('permission:products');
             Route::post('products/{product}/images', [ProductImageController::class, 'store'])->middleware('permission:products');

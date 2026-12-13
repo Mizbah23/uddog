@@ -578,6 +578,22 @@ class EcommerceController extends Controller
         return response()->json(['enabled' => (bool) $data['enabled'], 'configured' => $configured]);
     }
 
+    public function courierStatus(Request $request, int $order, SteadfastCourier $courier): JsonResponse
+    {
+        $organization = $request->user()->organization()->firstOrFail();
+        abort_unless($organization->ecommerce_enabled, 404);
+        $saved = EcommerceOrder::query()->where('organization_id', $organization->id)->findOrFail($order);
+        app(BranchAccess::class)->ensure($request->user(), $organization->id, $saved->branch_id);
+        $tracking = $saved->courier_booking['tracking_code'] ?? null;
+        $settings = $organization->courier_settings ?? [];
+        if (! $tracking || ! isset($settings['api_key'], $settings['secret_key'])) {
+            throw ValidationException::withMessages(['courier' => 'A Steadfast tracking code and saved API credentials are required.']);
+        }
+
+        return response()->json(['delivery_status' => $courier->deliveryStatus($settings, $tracking)])
+            ->header('Cache-Control', 'no-store');
+    }
+
     public function process(Request $request, int $order, InventoryService $inventory, SteadfastCourier $courier): JsonResponse
     {
         $organization = $this->ownerStore($request);

@@ -8,6 +8,21 @@ const orders = ref([]); const currentPage = ref(1); const lastPage = ref(1); con
 const courierEnabled = ref(null);
 const courierSaving = ref(false);
 const trackingCodes = ref({});
+const courierStatuses = ref({});
+const checkingCourier = ref(null);
+async function checkCourierStatus(order) {
+  if (checkingCourier.value !== null) return;
+  checkingCourier.value = order.id;
+  error.value = '';
+  try {
+    const result = await props.api(`ecommerce/orders/${order.id}/courier-status`);
+    courierStatuses.value[order.id] = result.delivery_status;
+  } catch (exception) {
+    error.value = exception.message;
+  } finally {
+    checkingCourier.value = null;
+  }
+}
 const flagsAvailable = ref(false);
 const flaggedOnly = ref(false);
 const flagReasons = ref({});
@@ -93,7 +108,15 @@ onMounted(() => load());
         <span v-if="order.flag_reason">{{ order.flag_reason }}</span>
         <span v-if="order.other_flagged_orders">{{ t('Other flagged orders with this phone number') }} ({{ order.other_flagged_orders }})</span>
       </div>
-      <p v-if="order.courier_booking?.tracking_code"><strong>{{ t('Steadfast tracking code') }}</strong> · {{ order.courier_booking.tracking_code }}</p>
+      <div v-if="order.courier_booking?.tracking_code">
+        <p><strong>{{ t('Steadfast tracking code') }}</strong> · {{ order.courier_booking.tracking_code }}</p>
+        <div class="online-order-actions">
+          <span v-if="courierStatuses[order.id]" role="status">{{ t('Steadfast delivery status') }} · <strong>{{ t(courierStatuses[order.id].replaceAll('_', ' ')) }}</strong></span>
+          <button class="btn-secondary-app small" type="button" :disabled="checkingCourier !== null" @click="checkCourierStatus(order)">
+            {{ t(checkingCourier === order.id ? 'Checking Steadfast…' : 'Check Steadfast status') }}
+          </button>
+        </div>
+      </div>
       <div v-else-if="needsCourierReview(order)" class="alert-box">
         <p>{{ t('Check Steadfast for this invoice before retrying:') }} <strong>{{ order.courier_booking.invoice }}</strong></p>
         <form class="online-order-actions" @submit.prevent="process(order, 'confirm_courier')">
