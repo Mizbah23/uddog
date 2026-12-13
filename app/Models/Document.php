@@ -15,7 +15,7 @@ class Document extends TenantModel
 
     protected function casts(): array
     {
-        return ['document_date' => 'date:Y-m-d', 'installment_start_date' => 'date:Y-m-d', 'first_installment_date' => 'date:Y-m-d', 'subtotal' => 'decimal:2', 'discount' => 'decimal:2', 'tax' => 'decimal:2', 'delivery_cost' => 'decimal:2', 'interest_rate' => 'decimal:2', 'interest_amount' => 'decimal:2', 'gold_exchange_weight' => 'decimal:3', 'gold_exchange_rate' => 'decimal:2', 'gold_exchange_value' => 'decimal:2', 'total' => 'decimal:2', 'amount_paid' => 'decimal:2', 'down_payment' => 'decimal:2'];
+        return ['courier_booking' => 'array', 'document_date' => 'date:Y-m-d', 'installment_start_date' => 'date:Y-m-d', 'first_installment_date' => 'date:Y-m-d', 'subtotal' => 'decimal:2', 'discount' => 'decimal:2', 'tax' => 'decimal:2', 'delivery_cost' => 'decimal:2', 'interest_rate' => 'decimal:2', 'interest_amount' => 'decimal:2', 'gold_exchange_weight' => 'decimal:3', 'gold_exchange_rate' => 'decimal:2', 'gold_exchange_value' => 'decimal:2', 'total' => 'decimal:2', 'amount_paid' => 'decimal:2', 'down_payment' => 'decimal:2'];
     }
 
     public function setBalanceDueForSerialization(int $balance): void

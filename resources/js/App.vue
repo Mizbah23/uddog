@@ -7,6 +7,7 @@ import { installLocalization, translate } from './localization';
 import PosReceipt from './PosReceipt.vue';
 import SaleCorrectionForm from './SaleCorrectionForm.vue';
 import EcommerceOrders from './EcommerceOrders.vue';
+import SaleCourier from './SaleCourier.vue';
 import FlaggedCustomers from './FlaggedCustomers.vue';
 import CourierSettings from './CourierSettings.vue';
 import SaleCorrectionHistory from './SaleCorrectionHistory.vue';
@@ -2916,6 +2917,7 @@ async function stopSupportSession() {
                   <td v-if="['sale', 'resale', 'purchase', 'sale_return'].includes(page)" class="history-payment"><span class="stock-pill" :class="Number(doc.balance_due) > 0 ? 'low' : 'good'">{{ historyPaymentLabel(doc) }}</span><small v-if="Number(doc.balance_due) > 0">Due {{ money(doc.balance_due) }}</small></td>
                   <td class="history-processor processed-by-name" :title="doc.creator?.name || ''"><small class="history-processor-label">Processed by</small>{{ doc.creator?.name?.trim() || '—' }}</td>
                   <td class="history-actions"><div class="row-actions">
+                    <button v-if="page === 'sale' && session.ecommerce_enabled && session.user.role === 'admin'" type="button" class="btn-secondary-app small" :aria-expanded="detailId === doc.id" @click="detailId = detailId === doc.id ? null : doc.id">{{ translate('Steadfast shipment', language) }}</button>
                     <button class="btn-secondary-app small" title="View invoice" @click="openInvoice(doc)"><Eye :size="15" /> Invoice</button>
                     <button v-if="['sale', 'resale'].includes(page) && Number(doc.balance_due) > 0" class="btn-primary-app small" @click="openSalePayment(doc)">Collect</button>
                     <button v-if="session.user.role === 'admin' && ['sale', 'resale'].includes(page)" type="button" class="icon-button" :title="translate('Correct sale', language)" :aria-label="translate('Correct sale', language)" :disabled="busy" @click="openSaleCorrection(doc)"><Pencil :size="17" /></button>
@@ -2924,6 +2926,7 @@ async function stopSupportSession() {
                   </div></td>
                 </tr>
                 <tr v-if="detailId === doc.id" class="detail-row history-detail"><td :colspan="['sale', 'resale', 'purchase', 'sale_return'].includes(page) ? 7 : 6">
+                  <SaleCourier v-if="page === 'sale' && session.ecommerce_enabled && session.user.role === 'admin'" :key="doc.id" :sale="doc" :api="api" :money="money" :language="language" />
                   <div class="detail-card">
                     <div class="detail-meta">
                       <span>Invoice: <strong>{{ doc.number }}</strong></span>

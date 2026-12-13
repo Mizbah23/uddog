@@ -127,6 +127,44 @@ class EcommerceTest extends TestCase
         $this->getJson('/api/ecommerce/orders')->assertJsonPath('data.0.other_flagged_orders', 0);
     }
 
+    #[TestWith(['book'])]
+    #[TestWith(['link'])]
+    public function test_owner_can_book_or_link_steadfast_to_a_saved_sale(string $action): void
+    {
+        [$owner, $product] = $this->records();
+        $owner->organization->forceFill(['courier_settings' => ['enabled' => true, 'api_key' => 'test-key', 'secret_key' => 'test-secret']])->save();
+        $customer = Contact::create(['organization_id' => $owner->organization_id, 'type' => 'customer', 'name' => 'Facebook buyer']);
+        $sale = $this->actingAs($owner)->postJson('/api/documents', [
+            'type' => 'sale', 'contact_id' => $customer->id, 'document_date' => now()->toDateString(),
+            'payment_type' => 'due', 'items' => [['product_id' => $product->id, 'quantity' => 2, 'unit_price' => 25]],
+        ])->assertCreated()->json();
+        $stock = ProductStock::where('product_id', $product->id)->value('quantity_on_hand');
+        $base = 'https://portal.packzy.com/api/v1';
+        Http::preventStrayRequests();
+        Http::fake([
+            "$base/create_order" => Http::response(['consignment' => ['consignment_id' => 42, 'tracking_code' => 'SFR-42']]),
+            "$base/status_by_trackingcode/SFR-42" => Http::response(['delivery_status' => 'delivered']),
+        ]);
+        $path = "/api/sales/{$sale['id']}/courier";
+        $payload = $action === 'book'
+            ? ['action' => 'book', 'recipient_name' => 'Facebook buyer', 'phone' => '01812345678', 'address' => 'Dhaka']
+            : ['action' => 'link', 'tracking_code' => 'SFR-42'];
+
+        $this->getJson($path)->assertOk()->assertJsonPath('cod_amount', '50.00');
+        $this->postJson($path, $payload)->assertOk()->assertJsonPath('booking.tracking_code', 'SFR-42');
+        $this->postJson($path, $payload)->assertUnprocessable();
+        $this->getJson("$path/status")->assertOk()->assertJsonPath('delivery_status', 'delivered');
+
+        Http::assertSentCount($action === 'book' ? 2 : 1);
+        if ($action === 'book') {
+            Http::assertSent(fn (Request $request): bool => $request->url() === "$base/create_order"
+                && $request['cod_amount'] === '50.00' && str_ends_with($request['invoice'], $sale['number']));
+        }
+        $this->assertDatabaseCount('documents', 1);
+        $this->assertDatabaseCount('ecommerce_orders', 0);
+        $this->assertSame($stock, ProductStock::where('product_id', $product->id)->value('quantity_on_hand'));
+    }
+
     public function test_owner_can_check_steadfast_delivery_status_without_changing_order_status(): void
     {
         [$owner, $product] = $this->records();
