@@ -15,6 +15,7 @@ use App\Http\Controllers\ProductImageController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ResourceUsageController;
+use App\Http\Controllers\SaleCourierController;
 use App\Http\Controllers\SalesTargetController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\StockCheckController;
@@ -64,6 +65,11 @@ Route::prefix('api')->middleware(ResolveTenant::class)->group(function () {
             Route::get('ecommerce/orders', [EcommerceController::class, 'orders'])->middleware(['role:admin', 'permission:sales']);
             Route::get('ecommerce/flagged-customers', [EcommerceController::class, 'flaggedCustomers'])->middleware(['role:admin', 'permission:sales']);
             Route::put('ecommerce/orders/{order}/flag', [EcommerceController::class, 'updateOrderFlag'])->whereNumber('order')->middleware(['role:admin', 'permission:sales']);
+            Route::middleware(['role:admin', 'permission:sales', 'throttle:30,1'])->group(function () {
+                Route::get('sales/{document}/courier', [SaleCourierController::class, 'show'])->whereNumber('document');
+                Route::post('sales/{document}/courier', [SaleCourierController::class, 'update'])->whereNumber('document');
+                Route::get('sales/{document}/courier/status', [SaleCourierController::class, 'status'])->whereNumber('document');
+            });
             Route::get('ecommerce/courier', [EcommerceController::class, 'courierSettings'])->middleware(['role:admin', 'permission:sales']);
             Route::put('ecommerce/courier', [EcommerceController::class, 'updateCourierSettings'])->middleware(['role:admin', 'permission:sales']);
             Route::get('ecommerce/orders/{order}/courier-status', [EcommerceController::class, 'courierStatus'])->middleware(['role:admin', 'permission:sales', 'throttle:30,1']);

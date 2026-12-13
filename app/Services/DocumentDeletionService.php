@@ -80,6 +80,9 @@ class DocumentDeletionService
             if (EcommerceOrder::query()->where('organization_id', $organizationId)->where('document_id', $document->id)->exists()) {
                 throw ValidationException::withMessages(['document' => 'This sale belongs to an online order and cannot be deleted. Use a sale correction instead.']);
             }
+            if (in_array($document->courier_booking['state'] ?? null, ['booking', 'booked', 'review'], true)) {
+                throw ValidationException::withMessages(['document' => 'This sale has a Steadfast shipment or pending booking and cannot be deleted.']);
+            }
             if ($document->corrections()->exists()) {
                 throw ValidationException::withMessages(['document' => 'This sale has correction history and cannot be deleted. Use another correction to fix it.']);
             }

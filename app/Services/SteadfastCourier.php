@@ -11,18 +11,23 @@ class SteadfastCourier
 {
     public function payload(EcommerceOrder $order, string $amountDue): array
     {
-        $phone = preg_replace('/^(?:00880|\+?880)/', '0', $order->phone);
-        if (! preg_match('/\A01[0-9]{9}\z/', $phone) || mb_strlen($order->address) > 250) {
+        return $this->shipmentPayload('UDDOG-'.$order->organization_id.'-'.$order->id.'-'.$order->number, $order->customer_name, $order->phone, $order->address, $amountDue);
+    }
+
+    public function shipmentPayload(string $invoice, string $name, string $recipientPhone, string $address, string $amountDue): array
+    {
+        $phone = preg_replace('/^(?:00880|\+?880)/', '0', preg_replace('/[\s()-]+/', '', $recipientPhone));
+        if (! preg_match('/\A01[0-9]{9}\z/', $phone) || mb_strlen($address) > 250) {
             throw ValidationException::withMessages([
                 'order' => 'Steadfast requires a Bangladesh mobile number and a delivery address of at most 250 characters.',
             ]);
         }
 
         return [
-            'invoice' => 'UDDOG-'.$order->organization_id.'-'.$order->id.'-'.$order->number,
-            'recipient_name' => $order->customer_name,
+            'invoice' => $invoice,
+            'recipient_name' => $name,
             'recipient_phone' => $phone,
-            'recipient_address' => $order->address,
+            'recipient_address' => $address,
             'cod_amount' => $amountDue,
         ];
     }
