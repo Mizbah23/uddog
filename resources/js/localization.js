@@ -75,6 +75,7 @@ const bangla = {
     'Mark this order as placed?': 'অর্ডারটি পাঠানোর জন্য চিহ্নিত করবেন?',
     'Check Steadfast status': 'স্টেডফাস্টের অবস্থা দেখুন',
     'Checking Steadfast…': 'স্টেডফাস্টের অবস্থা দেখা হচ্ছে…',
+    'Not dispatched yet': 'এখনও পাঠানো হয়নি',
     'Steadfast delivery status': 'স্টেডফাস্ট ডেলিভারির অবস্থা',
     'Steadfast tracking code': 'স্টেডফাস্ট ট্র্যাকিং কোড',
     'Check Steadfast for this invoice before retrying:': 'আবার চেষ্টা করার আগে স্টেডফাস্টে এই ইনভয়েসটি খুঁজুন:',

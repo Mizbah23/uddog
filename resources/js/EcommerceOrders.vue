@@ -27,6 +27,10 @@ const flagsAvailable = ref(false);
 const flaggedOnly = ref(false);
 const flagReasons = ref({});
 const t = value => translate(value, props.language);
+function courierStatusLabel(status) {
+  if (status === 'not_dispatched_yet') return t('Not dispatched yet');
+  return t(status.replaceAll('_', ' '));
+}
 function needsCourierReview(order) {
   const booking = order.courier_booking;
   return booking?.state === 'review' || (booking?.state === 'booking' && Date.now() / 1000 - booking.started_at >= 60);
@@ -111,7 +115,7 @@ onMounted(() => load());
       <div v-if="order.courier_booking?.tracking_code">
         <p><strong>{{ t('Steadfast tracking code') }}</strong> · {{ order.courier_booking.tracking_code }}</p>
         <div class="online-order-actions">
-          <span v-if="courierStatuses[order.id]" role="status">{{ t('Steadfast delivery status') }} · <strong>{{ t(courierStatuses[order.id].replaceAll('_', ' ')) }}</strong></span>
+          <span v-if="courierStatuses[order.id]" role="status">{{ t('Steadfast delivery status') }} · <strong>{{ courierStatusLabel(courierStatuses[order.id]) }}</strong></span>
           <button class="btn-secondary-app small" type="button" :disabled="checkingCourier !== null" @click="checkCourierStatus(order)">
             {{ t(checkingCourier === order.id ? 'Checking Steadfast…' : 'Check Steadfast status') }}
           </button>
