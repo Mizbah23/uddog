@@ -127,6 +127,26 @@ class EcommerceTest extends TestCase
         $this->getJson('/api/ecommerce/orders')->assertJsonPath('data.0.other_flagged_orders', 0);
     }
 
+    public function test_owner_can_check_steadfast_delivery_status_without_changing_order_status(): void
+    {
+        [$owner, $product] = $this->records();
+        $owner->organization->forceFill(['courier_settings' => ['api_key' => 'test-key', 'secret_key' => 'test-secret']])->save();
+        $this->postJson('http://liton.uddog-soft.com/online-store/orders', $this->checkout($product))->assertCreated();
+        $order = EcommerceOrder::firstOrFail();
+        $order->forceFill(['status' => 'placed', 'courier_booking' => ['state' => 'booked', 'tracking_code' => 'SFR-42']])->save();
+        $url = 'https://portal.packzy.com/api/v1/status_by_trackingcode/SFR-42';
+        Http::preventStrayRequests();
+        Http::fake([$url => Http::response(['status' => 200, 'delivery_status' => 'delivered'])]);
+
+        $this->actingAs($owner)->getJson("/api/ecommerce/orders/{$order->id}/courier-status")
+            ->assertOk()->assertExactJson(['delivery_status' => 'delivered']);
+
+        Http::assertSent(fn (Request $request): bool => $request->url() === $url
+            && $request->method() === 'GET' && $request->hasHeader('Api-Key', 'test-key')
+            && $request->hasHeader('Secret-Key', 'test-secret'));
+        $this->assertSame('placed', $order->fresh()->status);
+    }
+
     #[TestWith([false])]
     #[TestWith([true])]
     public function test_placing_a_courier_enabled_order_books_once_or_requires_review(bool $timeout): void

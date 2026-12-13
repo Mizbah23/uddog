@@ -27,6 +27,29 @@ class SteadfastCourier
         ];
     }
 
+    public function deliveryStatus(array $settings, string $trackingCode): string
+    {
+        try {
+            $response = Http::acceptJson()
+                ->withHeaders(['Api-Key' => $settings['api_key'], 'Secret-Key' => $settings['secret_key']])
+                ->withoutRedirecting()->connectTimeout(3)->timeout(10)
+                ->get('https://portal.packzy.com/api/v1/status_by_trackingcode/'.rawurlencode($trackingCode));
+        } catch (ConnectionException) {
+            $response = null;
+        }
+
+        if (in_array($response?->status(), [401, 403], true)) {
+            throw ValidationException::withMessages(['courier' => 'Steadfast rejected the saved API credentials. Check your courier settings.']);
+        }
+
+        $status = $response?->json('delivery_status');
+        if (! $response?->successful() || ! is_string($status) || ! preg_match('/\A[a-z_]{1,50}\z/', $status) || $status === 'unknown') {
+            throw ValidationException::withMessages(['courier' => 'Steadfast could not provide a delivery status for this tracking code.']);
+        }
+
+        return $status;
+    }
+
     public function book(array $settings, array $payload): array
     {
         try {
