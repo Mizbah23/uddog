@@ -77,6 +77,8 @@ const bangla = {
     'Checking Steadfast…': 'স্টেডফাস্টের অবস্থা দেখা হচ্ছে…',
     'Not dispatched yet': 'এখনও পাঠানো হয়নি',
     'Steadfast delivery status': 'স্টেডফাস্ট ডেলিভারির অবস্থা',
+    'Send to Steadfast': 'স্টেডফাস্টে পাঠান',
+    'Steadfast courier request sent.': 'স্টেডফাস্টে কুরিয়ার অনুরোধ পাঠানো হয়েছে।',
     'Steadfast tracking code': 'স্টেডফাস্ট ট্র্যাকিং কোড',
     'Check Steadfast for this invoice before retrying:': 'আবার চেষ্টা করার আগে স্টেডফাস্টে এই ইনভয়েসটি খুঁজুন:',
     'Save existing booking': 'বিদ্যমান বুকিং সংরক্ষণ করুন',

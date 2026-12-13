@@ -11,7 +11,7 @@ class SteadfastCourier
 {
     public function payload(EcommerceOrder $order, string $amountDue): array
     {
-        $phone = preg_replace('/^(?:\+?880)/', '0', $order->phone);
+        $phone = preg_replace('/^(?:00880|\+?880)/', '0', $order->phone);
         if (! preg_match('/\A01[0-9]{9}\z/', $phone) || mb_strlen($order->address) > 250) {
             throw ValidationException::withMessages([
                 'order' => 'Steadfast requires a Bangladesh mobile number and a delivery address of at most 250 characters.',
