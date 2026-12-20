@@ -12,6 +12,8 @@ class SupportImpersonation extends Model
 {
     public const SESSION_KEY = 'support_impersonation_id';
 
+    public const PARENT_SESSION_KEY = 'parent_support_impersonation_id';
+
     protected $fillable = [
         'impersonator_id',
         'impersonated_user_id',
@@ -64,7 +66,7 @@ class SupportImpersonation extends Model
                     && $impersonation->impersonator->organization_id === $impersonation->organization_id
                     && $impersonation->impersonatedUser->organization_id === $impersonation->organization_id
                     && $impersonation->impersonatedUser->hasRole(UserRole::Manager, UserRole::Staff)))) {
-            $request->session()->forget(self::SESSION_KEY);
+            $request->session()->forget([self::SESSION_KEY, self::PARENT_SESSION_KEY]);
             $impersonation?->update(['ended_at' => now()]);
             Auth::logout();
 
@@ -78,6 +80,14 @@ class SupportImpersonation extends Model
     {
         $impersonation = self::activeFor($request);
         $impersonation?->update(['ended_at' => now()]);
+        $parentId = $request->session()->pull(self::PARENT_SESSION_KEY);
+        if ($impersonation && $parentId) {
+            self::query()->whereKey($parentId)
+                ->where('impersonated_user_id', $impersonation->impersonator_id)
+                ->where('organization_id', $impersonation->organization_id)
+                ->whereNull('ended_at')
+                ->update(['ended_at' => now()]);
+        }
         $request->session()->forget(self::SESSION_KEY);
     }
 }

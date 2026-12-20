@@ -53,8 +53,14 @@ class SupportImpersonationController extends Controller
         $impersonator = $impersonation->impersonator;
         $impersonation->update(['ended_at' => now()]);
         $request->session()->forget(SupportImpersonation::SESSION_KEY);
+        $parentId = $request->session()->pull(SupportImpersonation::PARENT_SESSION_KEY);
         Auth::login($impersonator);
         $request->session()->regenerate();
+
+        if ($parentId) {
+            $request->session()->put(SupportImpersonation::SESSION_KEY, $parentId);
+            abort_unless(SupportImpersonation::activeFor($request), 403, 'The original support session has ended. Please sign in again.');
+        }
 
         return response()->json([
             'user' => $impersonator->load('organization'),

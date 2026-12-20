@@ -221,6 +221,9 @@ class UserManagementController extends Controller
             throw ValidationException::withMessages(['user' => 'Only an active, unpaused user can be viewed.']);
         }
 
+        $parent = SupportImpersonation::activeFor($request);
+        abort_unless($request->user(), 401);
+
         $impersonation = SupportImpersonation::create([
             'impersonator_id' => $actor->id,
             'impersonated_user_id' => $user->id,
@@ -229,6 +232,10 @@ class UserManagementController extends Controller
             'user_agent' => $request->userAgent(),
         ]);
 
+        $request->session()->forget(SupportImpersonation::PARENT_SESSION_KEY);
+        if ($parent?->impersonator->isSuperadmin()) {
+            $request->session()->put(SupportImpersonation::PARENT_SESSION_KEY, $parent->id);
+        }
         $request->session()->put(SupportImpersonation::SESSION_KEY, $impersonation->id);
         Auth::login($user);
         $request->session()->regenerate();
