@@ -204,6 +204,11 @@ class OwnerUserManagementTest extends TestCase
         $this->getJson($central.'clients')->assertOk();
         $this->assertSame(0, SupportImpersonation::query()->whereNull('ended_at')->count());
 
+        $this->actingAs($owner)->getJson($central.'users')->assertForbidden();
+        $this->get('http://admin.test/app')->assertOk();
+        $this->assertGuest();
+        $this->getJson($central.'session')->assertOk()->assertJsonPath('user', null);
+
         $this->actingAs($owner);
 
         $staff->update(['active' => false]);

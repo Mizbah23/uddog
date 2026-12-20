@@ -8,6 +8,7 @@ use App\Support\StorefrontDomains;
 use App\TenantContext;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 class ResolveTenant
@@ -33,7 +34,11 @@ class ResolveTenant
             if ($impersonation) {
                 $context->activate($impersonation->organization);
             } elseif ($request->user() && ! $request->user()->isSuperadmin()) {
-                abort(403, 'Open your company subdomain to use this account.');
+                abort_unless($request->routeIs('app.home'), 403, 'Open your company subdomain to use this account.');
+
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
             }
         } else {
             $customCompany = $request->attributes->get(StorefrontDomains::REQUEST_COMPANY);
