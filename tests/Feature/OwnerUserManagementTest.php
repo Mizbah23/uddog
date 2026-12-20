@@ -188,7 +188,23 @@ class OwnerUserManagementTest extends TestCase
         $base = 'http://'.$company->id.'.test/api/';
         $this->actingAs($owner)->postJson($base.'users/'.$staff->id.'/impersonate')->assertOk();
         $this->getJson($base.'session')->assertJsonPath('impersonation.impersonator.id', $owner->id);
-        $this->deleteJson($base.'support-session')->assertOk();
+        $this->deleteJson($base.'support-session')->assertOk()->assertJsonPath('user.id', $owner->id);
+        $this->getJson($base.'session')->assertOk()->assertJsonPath('impersonation', null);
+        $this->getJson($base.'users')->assertOk();
+
+        $superadmin = User::factory()->superadmin()->create();
+        $central = 'http://admin.test/api/';
+        $this->actingAs($superadmin)->postJson($central.'clients/'.$company->id.'/impersonate')->assertOk();
+        $this->postJson($central.'users/'.$staff->id.'/impersonate')->assertOk();
+        $this->getJson($central.'session')->assertJsonPath('impersonation.impersonator.id', $owner->id);
+        $this->deleteJson($central.'support-session')->assertOk()->assertJsonPath('user.id', $owner->id);
+        $this->getJson($central.'session')->assertOk()->assertJsonPath('impersonation.impersonator.id', $superadmin->id);
+        $this->getJson($central.'users')->assertOk();
+        $this->deleteJson($central.'support-session')->assertOk()->assertJsonPath('user.id', $superadmin->id);
+        $this->getJson($central.'clients')->assertOk();
+        $this->assertSame(0, SupportImpersonation::query()->whereNull('ended_at')->count());
+
+        $this->actingAs($owner);
 
         $staff->update(['active' => false]);
         app(TenantContext::class)->run($company, function () use ($company, $owner, $staff): void {
