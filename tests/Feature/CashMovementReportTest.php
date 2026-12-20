@@ -8,7 +8,6 @@ use App\Models\Contact;
 use App\Models\Document;
 use App\Models\Expense;
 use App\Models\User;
-use App\Permission;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -68,17 +67,31 @@ class CashMovementReportTest extends TestCase
         $this->assertSame($allAccounts->json('summary.total_debit'), $allAccounts->json('summary.total_credit'));
     }
 
-    public function test_cash_report_requires_setup_owner_role_and_correct_branch(): void
+    public function test_owner_can_delegate_cash_and_stock_adjustment_reports_for_assigned_branches(): void
     {
         $owner = User::factory()->admin()->create();
         $branch = $owner->organization->branches()->firstOrFail();
-        $staff = User::factory()->staff()->for($owner->organization)->create(['permissions' => array_map(fn (Permission $permission) => $permission->value, Permission::cases()), 'report_permissions' => ['cash_movement']]);
+        $staff = User::factory()->staff()->for($owner->organization)->create(['permissions' => [], 'report_permissions' => null]);
         $other = User::factory()->admin()->create();
         $other->organization->update(['system_settings' => ['store' => ['allow_cash_handover' => true]]]);
 
         $this->actingAs($owner)->getJson('/api/reports?report=cash_movement&branch_id='.$branch->id)->assertForbidden();
         $owner->organization->update(['system_settings' => ['store' => ['allow_cash_handover' => true]]]);
         $this->actingAs($staff)->getJson('/api/reports?report=cash_movement&branch_id='.$branch->id)->assertForbidden();
+        $this->actingAs($staff)->getJson('/api/reports?report=adjustments&branch_id='.$branch->id)->assertForbidden();
+        $this->actingAs($owner)->putJson('/api/users/'.$staff->id, [
+            'name' => $staff->name,
+            'email' => $staff->email,
+            'role' => 'staff',
+            'active' => true,
+            'permissions' => [],
+            'report_permissions' => ['cash_movement', 'adjustments'],
+            'branch_ids' => [$branch->id],
+        ])->assertOk();
+
+        $this->actingAs($staff->fresh())->getJson('/api/reports?report=cash_movement&branch_id='.$branch->id)->assertOk();
+        $this->getJson('/api/reports?report=adjustments&branch_id='.$branch->id)->assertOk();
+        $this->getJson('/api/reports?report=cash_movement&branch_id='.$other->organization->branches()->firstOrFail()->id)->assertUnprocessable();
         $this->actingAs($other)->getJson('/api/reports?report=cash_movement&branch_id='.$branch->id)->assertUnprocessable()->assertJsonValidationErrors('branch_id');
         $this->actingAs($owner)->getJson('/api/reports?report=cash_movement&branch_id='.$branch->id)->assertOk();
     }

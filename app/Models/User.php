@@ -80,11 +80,24 @@ class User extends Authenticatable
         if ($report === ReportType::SupplierTT && ! ($this->organization()->first()?->setup()['supplier_advances']['enabled'] ?? false)) {
             return false;
         }
-        if ($report === ReportType::CashMovement && (! ($this->isSuperadmin() || $this->hasRole(UserRole::Admin)) || ! ($this->organization?->setup()['store']['allow_cash_handover'] ?? false))) {
-            return false;
+        if ($report === ReportType::CashMovement) {
+            if (! ($this->organization?->setup()['store']['allow_cash_handover'] ?? false)) {
+                return false;
+            }
+
+            if ($this->report_permissions !== null) {
+                return in_array($report->value, $this->report_permissions, true);
+            }
+
+            return ($this->isSuperadmin() || $this->hasRole(UserRole::Admin))
+                && collect($report->workspacePermissions())->every(fn (Permission $permission) => $this->hasPermission($permission));
         }
 
-        if (in_array($report, [ReportType::GeneralLedger, ReportType::CashMovement], true) && ! collect($report->workspacePermissions())->every(fn (Permission $permission) => $this->hasPermission($permission))) {
+        if ($report === ReportType::Adjustments && $this->report_permissions !== null) {
+            return in_array($report->value, $this->report_permissions, true);
+        }
+
+        if ($report === ReportType::GeneralLedger && ! collect($report->workspacePermissions())->every(fn (Permission $permission) => $this->hasPermission($permission))) {
             return false;
         }
 
